@@ -1,0 +1,24 @@
+# Proprietary files for Xiaomi MIX Flip (ruyi)
+# Source firmware: TODO (record exact build, e.g. OS4.0.3.0.XNICNXM)
+# Populate by following docs/extract-blobs.md. Do not commit the binaries.
+
+# Display
+# vendor/lib64/hw/...
+
+# Camera
+# vendor/lib64/camera/...
+
+# Audio
+# vendor/lib64/hw/audio.primary.pineapple.so
+
+# Sensors
+# vendor/etc/sensors/...
+
+# Fingerprint
+# vendor/lib64/hw/fingerprint...
+
+# NFC
+# vendor/etc/libnfc-nxp.conf
+
+# Power / thermal
+# vendor/etc/thermal-engine.conf

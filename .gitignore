@@ -1,0 +1,12 @@
+# Proprietary binaries must never be committed
+*.so
+*.bin
+*.img
+vendor/
+proprietary/
+
+# Local device dumps may contain serial numbers
+device-info-*.txt
+
+# Build output
+out/

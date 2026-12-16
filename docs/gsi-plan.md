@@ -19,7 +19,9 @@
 
 | 选择 | 说明 | 适合 |
 | --- | --- | --- |
-| RestlessOS（Android 17，GrapheneOS 派生） | 目前少数持续更新的 Android 17 社区 GSI，带 TrebleDroid 兼容层；无谷歌服务，需自行装 | 想长期用、能接受无 GMS |
+| LineageOS 24 GSI by Aizner（Android 17） | 2026-12-10 构建，设置向导可选 Vanilla/microG/GApps，并可选高通 IMS；社区非官方构建 | 想要带谷歌服务的 Android 17，首选试刷 |
+| ProjectInfinity-X 4.2 GSI（Android 17，GApps 版） | 内置 MindTheGapps；实验性预发布，偏向联发科兼容，主测机型非 ruyi | 备选，谨慎 |
+| RestlessOS（Android 17，GrapheneOS 派生） | 目前少数持续更新的 Android 17 社区 GSI，带 TrebleDroid 兼容层；无谷歌服务 | 想长期用、能接受无 GMS |
 | Google 官方 Android 17 GSI（ARM64+GMS） | 官方镜像，面向应用测试，设备兼容修复少 | 只想快速验证能否启动 |
 | Android 16 类原生 GSI（LineageOS/crDroid 等） | 选择多、相对成熟，但不是 Android 17 | 稳定优先 |
 

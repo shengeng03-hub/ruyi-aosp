@@ -18,9 +18,11 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Free disk space
+        timeout-minutes: 10
+        continue-on-error: true
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
-          sudo docker image prune -a -f || true
+          timeout 240 sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          timeout 120 sudo docker image prune -a -f || true
           df -h
 
       - name: Install deps and repo tool

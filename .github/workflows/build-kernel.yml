@@ -41,8 +41,11 @@ jobs:
           ~/bin/repo init -u https://android.googlesource.com/kernel/manifest -b common-android14-6.1 --depth=1
           ~/bin/repo sync -c -j8 --no-tags --fail-fast
           cd common
-          git fetch --unshallow origin 2>/dev/null || git fetch origin
-          git checkout g14047afecd8b
+          git remote -v
+          REMOTE=$(git remote | head -1)
+          echo "remote: $REMOTE"
+          git fetch --unshallow "$REMOTE" 2>/dev/null || git fetch "$REMOTE" || true
+          git checkout g14047afecd8b || { git fetch https://android.googlesource.com/kernel/common g14047afecd8b && git checkout FETCH_HEAD; }
           git log -1 --oneline
           df -h
 

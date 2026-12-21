@@ -1,0 +1,69 @@
+name: Build ruyi LUT dump module
+
+# Builds lutdump.ko (read-only EPSS LUT dump) with Kleaf DDK against
+# ACK android14-6.1 @ g14047afecd8b (ruyi OS4.0.3.0.XNICNXM stock KMI).
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-lutdump.yml'
+      - 'lutdump/**'
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          sudo docker image prune -a -f || true
+          df -h
+
+      - name: Install deps and repo tool
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git curl zip unzip bc bison flex libssl-dev libelf-dev dwarves python3
+          mkdir -p ~/bin
+          curl -s https://storage.googleapis.com/git-repo-downloads/repo -o ~/bin/repo
+          chmod +x ~/bin/repo
+          git config --global user.email "builder@ruyi.local"
+          git config --global user.name "ruyi-builder"
+
+      - name: Sync ACK android14-6.1 and pin ruyi commit
+        run: |
+          mkdir -p ~/ack && cd ~/ack
+          ~/bin/repo init -u https://android.googlesource.com/kernel/manifest -b common-android14-6.1 --depth=1
+          ~/bin/repo sync -c -j8 --no-tags --fail-fast
+          cd common
+          git remote -v
+          REMOTE=$(git remote | head -1)
+          echo "remote: $REMOTE"
+          git fetch --unshallow "$REMOTE" 2>/dev/null || git fetch "$REMOTE" || true
+          git checkout g14047afecd8b || { git fetch https://android.googlesource.com/kernel/common g14047afecd8b && git checkout FETCH_HEAD; }
+          git log -1 --oneline
+          df -h
+
+      - name: Build lutdump module (Kleaf DDK)
+        run: |
+          cp -r "$GITHUB_WORKSPACE/lutdump" ~/ack/lutdump
+          cd ~/ack
+          tools/bazel build //lutdump:lutdump 2>&1 | tee ~/build.log
+          tail -n 80 ~/build.log
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p ~/out
+          find ~/ack/bazel-bin/lutdump -name "*.ko" -exec cp {} ~/out/ \; 2>/dev/null || find ~/ack/bazel-bin -name "lutdump.ko" -exec cp {} ~/out/ \;
+          ls -lh ~/out
+          readelf -p .modinfo ~/out/lutdump.ko || true
+          cp ~/build.log ~/out/build.log 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ruyi-lutdump
+          path: ~/out/
+          retention-days: 7

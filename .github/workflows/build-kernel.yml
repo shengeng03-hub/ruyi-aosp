@@ -5,7 +5,6 @@ name: Build ruyi GKI kernel
 # (6.1.157-android14-11-g14047afecd8b, KMI gen 11, clang r487747c).
 # First build is vanilla GKI: proves the pipeline and exports
 # vmlinux.symvers for the later vendor-module (qcom-cpufreq-hw) build.
-
 on:
   workflow_dispatch:
   push:
@@ -20,9 +19,11 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Free disk space
+        timeout-minutes: 10
+        continue-on-error: true
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
-          sudo docker image prune -a -f || true
+          timeout 240 sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          timeout 120 sudo docker image prune -a -f || true
           df -h
 
       - name: Install deps and repo tool
@@ -37,39 +38,37 @@ jobs:
 
       - name: Sync ACK android14-6.1 and pin ruyi commit
         run: |
-          mkdir -p ~/ack && cd ~/ack
+          mkdir -p kernel && cd kernel
           ~/bin/repo init -u https://android.googlesource.com/kernel/manifest -b common-android14-6.1 --depth=1
-          ~/bin/repo sync -c -j8 --no-tags --fail-fast
+          ~/bin/repo sync -c --no-tags -j"$(nproc)" --fail-fast
           cd common
-          git remote -v
-          REMOTE=$(git remote | head -1)
-          echo "remote: $REMOTE"
-          git fetch --unshallow "$REMOTE" 2>/dev/null || git fetch "$REMOTE" || true
-          git checkout g14047afecd8b || { git fetch https://android.googlesource.com/kernel/common g14047afecd8b && git checkout FETCH_HEAD; }
+          git checkout 14047afecd8bfcb7685edf2d88bb65bbffa31f25 || { git fetch https://android.googlesource.com/kernel/common 14047afecd8bfcb7685edf2d88bb65bbffa31f25 && git checkout FETCH_HEAD; }
           git log -1 --oneline
-          df -h
+          test "$(git rev-parse HEAD)" = "14047afecd8bfcb7685edf2d88bb65bbffa31f25"
+          grep -m3 -E '^(VERSION|PATCHLEVEL|SUBLEVEL)' Makefile
 
       - name: Build kernel_aarch64
         run: |
-          cd ~/ack
-          tools/bazel build //common:kernel_aarch64 2>&1 | tee ~/build.log
-          tail -n 80 ~/build.log
+          set -o pipefail
+          cd kernel
+          ls build.config* 2>/dev/null || true
+          BUILD_CONFIG=common/build.config.gki.aarch64 build/build.sh 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
 
       - name: Collect artifacts
+        if: always()
         run: |
-          cd ~/ack
-          mkdir -p ~/out
-          find bazel-bin/common/kernel_aarch64 -maxdepth 2 -type f | head -60
-          cp bazel-bin/common/kernel_aarch64/Image ~/out/ 2>/dev/null || find bazel-bin -name Image -exec cp {} ~/out/ \;
-          cp bazel-bin/common/kernel_aarch64/vmlinux.symvers ~/out/ 2>/dev/null || find bazel-bin -name vmlinux.symvers -exec cp {} ~/out/ \;
-          cp bazel-bin/common/kernel_aarch64/System.map ~/out/ 2>/dev/null || true
-          find bazel-bin/common/kernel_aarch64 -name "*.config" -exec cp {} ~/out/kernel.config \; 2>/dev/null || true
-          cp ~/build.log ~/out/build.log 2>/dev/null || true
-          ls -lh ~/out
-          strings ~/out/Image | grep -m1 "Linux version" || true
+          mkdir -p out-artifacts
+          find kernel/out -name 'Image*' -o -name 'vmlinux.symvers' -o -name 'System.map' -o -name '*.ko' | head -50 || true
+          cp -v kernel/out/*/dist/Image out-artifacts/ 2>/dev/null || cp -v kernel/out/*/dist/Image.* out-artifacts/ 2>/dev/null || true
+          cp -v kernel/out/*/dist/vmlinux.symvers out-artifacts/ 2>/dev/null || true
+          cp -v kernel/out/*/dist/System.map out-artifacts/ 2>/dev/null || true
+          strings out-artifacts/Image 2>/dev/null | grep -m1 'Linux version' || true
+          tail -100 build.log > out-artifacts/build-tail.log 2>/dev/null || true
+          ls -lh out-artifacts/
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: ruyi-gki-kernel
-          path: ~/out/
-          retention-days: 7
+          path: out-artifacts/
+          retention-days: 14

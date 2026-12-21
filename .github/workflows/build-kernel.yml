@@ -1,0 +1,72 @@
+name: Build ruyi GKI kernel
+
+# Builds the stock-matching GKI kernel for Xiaomi MIX Flip (ruyi)
+# OS4.0.3.0.XNICNXM: ACK android14-6.1 @ g14047afecd8b
+# (6.1.157-android14-11-g14047afecd8b, KMI gen 11, clang r487747c).
+# First build is vanilla GKI: proves the pipeline and exports
+# vmlinux.symvers for the later vendor-module (qcom-cpufreq-hw) build.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-kernel.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          sudo docker image prune -a -f || true
+          df -h
+
+      - name: Install deps and repo tool
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git curl zip unzip bc bison flex libssl-dev libelf-dev dwarves python3
+          mkdir -p ~/bin
+          curl -s https://storage.googleapis.com/git-repo-downloads/repo -o ~/bin/repo
+          chmod +x ~/bin/repo
+          git config --global user.email "builder@ruyi.local"
+          git config --global user.name "ruyi-builder"
+
+      - name: Sync ACK android14-6.1 and pin ruyi commit
+        run: |
+          mkdir -p ~/ack && cd ~/ack
+          ~/bin/repo init -u https://android.googlesource.com/kernel/manifest -b common-android14-6.1 --depth=1
+          ~/bin/repo sync -c -j8 --no-tags --fail-fast
+          cd common
+          git fetch --unshallow origin 2>/dev/null || git fetch origin
+          git checkout g14047afecd8b
+          git log -1 --oneline
+          df -h
+
+      - name: Build kernel_aarch64
+        run: |
+          cd ~/ack
+          tools/bazel build //common:kernel_aarch64 2>&1 | tee ~/build.log
+          tail -n 80 ~/build.log
+
+      - name: Collect artifacts
+        run: |
+          cd ~/ack
+          mkdir -p ~/out
+          find bazel-bin/common/kernel_aarch64 -maxdepth 2 -type f | head -60
+          cp bazel-bin/common/kernel_aarch64/Image ~/out/ 2>/dev/null || find bazel-bin -name Image -exec cp {} ~/out/ \;
+          cp bazel-bin/common/kernel_aarch64/vmlinux.symvers ~/out/ 2>/dev/null || find bazel-bin -name vmlinux.symvers -exec cp {} ~/out/ \;
+          cp bazel-bin/common/kernel_aarch64/System.map ~/out/ 2>/dev/null || true
+          find bazel-bin/common/kernel_aarch64 -name "*.config" -exec cp {} ~/out/kernel.config \; 2>/dev/null || true
+          cp ~/build.log ~/out/build.log 2>/dev/null || true
+          ls -lh ~/out
+          strings ~/out/Image | grep -m1 "Linux version" || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ruyi-gki-kernel
+          path: ~/out/
+          retention-days: 7

@@ -49,6 +49,7 @@ jobs:
 
       - name: Build lutdump module (Kleaf DDK)
         run: |
+          set -o pipefail
           cp -r "$GITHUB_WORKSPACE/lutdump" ~/ack/lutdump
           cd ~/ack
           tools/bazel build //lutdump:lutdump 2>&1 | tee ~/build.log
@@ -59,7 +60,8 @@ jobs:
           mkdir -p ~/out
           find ~/ack/bazel-bin/lutdump -name "*.ko" -exec cp {} ~/out/ \; 2>/dev/null || find ~/ack/bazel-bin -name "lutdump.ko" -exec cp {} ~/out/ \;
           ls -lh ~/out
-          readelf -p .modinfo ~/out/lutdump.ko || true
+          test -f ~/out/lutdump.ko
+          readelf -p .modinfo ~/out/lutdump.ko
           cp ~/build.log ~/out/build.log 2>/dev/null || true
 
       - uses: actions/upload-artifact@v4

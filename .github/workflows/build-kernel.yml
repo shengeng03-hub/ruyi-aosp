@@ -47,6 +47,18 @@ jobs:
           test "$(git rev-parse HEAD)" = "14047afecd8bfcb7685edf2d88bb65bbffa31f25"
           grep -m3 -E '^(VERSION|PATCHLEVEL|SUBLEVEL)' Makefile
 
+      - name: Pin kernel localversion to stock suffix
+        run: |
+          cd kernel/common
+          echo 'Existing LOCALVERSION in gki_defconfig:'
+          grep -n 'LOCALVERSION' arch/arm64/configs/gki_defconfig || echo '(none)'
+          sed -i '/^CONFIG_LOCALVERSION=/d; /^CONFIG_LOCALVERSION_AUTO=/d; /^# CONFIG_LOCALVERSION_AUTO is not set/d' arch/arm64/configs/gki_defconfig
+          printf '%s\n' 'CONFIG_LOCALVERSION="-android14-11-g14047afecd8b-ab16012876"' '# CONFIG_LOCALVERSION_AUTO is not set' >> arch/arm64/configs/gki_defconfig
+          grep -n 'LOCALVERSION' arch/arm64/configs/gki_defconfig
+          sed -i "s/printf '%s' -dirty/printf '%s' ''/" scripts/setlocalversion
+          sed -i 's/res="${res}${scm:++}"/res="${res}"/' scripts/setlocalversion
+          grep -n 'dirty' scripts/setlocalversion || echo 'no dirty suffix logic remains'
+
       - name: Build kernel_aarch64
         run: |
           set -o pipefail

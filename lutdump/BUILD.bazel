@@ -2,7 +2,13 @@ load("//build/kernel/kleaf:kernel.bzl", "kernel_module")
 
 kernel_module(
     name = "lutdump",
-    srcs = ["lutdump.c"],
+    srcs = ["Makefile", "lutdump.c"],
     kernel_build = "//common:kernel_aarch64",
     outs = ["lutdump.ko"],
 )
+
+
+
+
+
+

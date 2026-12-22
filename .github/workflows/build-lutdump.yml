@@ -62,8 +62,10 @@ jobs:
           ls "$PREP" | head -30
           CLANG_BIN=$(ls -d prebuilts/clang/host/linux-x86/clang-*/bin | sort | tail -1)
           echo "CLANG_BIN=$CLANG_BIN"
+          ls -l "$HOME/ack/$CLANG_BIN/clang"
+          "$HOME/ack/$CLANG_BIN/clang" --version | head -1
           export PATH="$HOME/ack/$CLANG_BIN:$PATH"
-          make -C common O="$HOME/prep" ARCH=arm64 LLVM=1 M="$GITHUB_WORKSPACE/lutdump" modules 2>&1 | tee -a ~/build.log
+          make -C common O="$HOME/prep" ARCH=arm64 LLVM=1 CC="$HOME/ack/$CLANG_BIN/clang" LD="$HOME/ack/$CLANG_BIN/ld.lld" AR="$HOME/ack/$CLANG_BIN/llvm-ar" NM="$HOME/ack/$CLANG_BIN/llvm-nm" OBJCOPY="$HOME/ack/$CLANG_BIN/llvm-objcopy" OBJDUMP="$HOME/ack/$CLANG_BIN/llvm-objdump" STRIP="$HOME/ack/$CLANG_BIN/llvm-strip" M="$GITHUB_WORKSPACE/lutdump" modules 2>&1 | tee -a ~/build.log
           ls -lh "$GITHUB_WORKSPACE/lutdump"
 
       - name: Collect artifacts

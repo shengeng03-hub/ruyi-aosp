@@ -49,18 +49,24 @@ jobs:
           git log -1 --oneline
           df -h
 
-      - name: Build lutdump module (Kleaf DDK)
+      - name: Build lutdump module (make)
         run: |
           set -o pipefail
-          cp -r "$GITHUB_WORKSPACE/lutdump" ~/ack/lutdump
           cd ~/ack
-          tools/bazel build //lutdump:lutdump 2>&1 | tee ~/build.log
-          tail -n 80 ~/build.log
+          tools/bazel build //common:kernel_aarch64_modules_prepare 2>&1 | tee ~/build.log
+          PREP=$(find -L bazel-bin/common -maxdepth 3 -type d -name "*modules_prepare*" | head -1)
+          echo "PREP=$PREP"
+          ls "$PREP" | head -30
+          CLANG_BIN=$(ls -d prebuilts/clang/host/linux-x86/clang-*/bin | sort | tail -1)
+          echo "CLANG_BIN=$CLANG_BIN"
+          export PATH="$HOME/ack/$CLANG_BIN:$PATH"
+          make -C common O="$HOME/ack/$PREP" ARCH=arm64 LLVM=1 M="$GITHUB_WORKSPACE/lutdump" modules 2>&1 | tee -a ~/build.log
+          ls -lh "$GITHUB_WORKSPACE/lutdump"
 
       - name: Collect artifacts
         run: |
           mkdir -p ~/out
-          find ~/ack/bazel-bin/lutdump -name "*.ko" -exec cp {} ~/out/ \; 2>/dev/null || find ~/ack/bazel-bin -name "lutdump.ko" -exec cp {} ~/out/ \;
+          cp "$GITHUB_WORKSPACE/lutdump/lutdump.ko" ~/out/
           ls -lh ~/out
           test -f ~/out/lutdump.ko
           readelf -p .modinfo ~/out/lutdump.ko

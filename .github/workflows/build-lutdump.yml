@@ -54,13 +54,16 @@ jobs:
           set -o pipefail
           cd ~/ack
           tools/bazel build //common:kernel_aarch64_modules_prepare 2>&1 | tee ~/build.log
+          mkdir -p ~/prep
+          tar -xzf bazel-bin/common/kernel_aarch64_modules_prepare/modules_prepare_outdir.tar.gz -C ~/prep
+          ls ~/prep | head -30
           PREP=$(find -L bazel-bin/common -maxdepth 3 -type d -name "*modules_prepare*" | head -1)
           echo "PREP=$PREP"
           ls "$PREP" | head -30
           CLANG_BIN=$(ls -d prebuilts/clang/host/linux-x86/clang-*/bin | sort | tail -1)
           echo "CLANG_BIN=$CLANG_BIN"
           export PATH="$HOME/ack/$CLANG_BIN:$PATH"
-          make -C common O="$HOME/ack/$PREP" ARCH=arm64 LLVM=1 M="$GITHUB_WORKSPACE/lutdump" modules 2>&1 | tee -a ~/build.log
+          make -C common O="$HOME/prep" ARCH=arm64 LLVM=1 M="$GITHUB_WORKSPACE/lutdump" modules 2>&1 | tee -a ~/build.log
           ls -lh "$GITHUB_WORKSPACE/lutdump"
 
       - name: Collect artifacts

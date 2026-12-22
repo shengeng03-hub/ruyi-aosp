@@ -54,11 +54,15 @@ jobs:
           grep -n 'LOCALVERSION' arch/arm64/configs/gki_defconfig || echo '(none)'
           sed -i '/^CONFIG_LOCALVERSION=/d; /^CONFIG_LOCALVERSION_AUTO=/d; /^# CONFIG_LOCALVERSION_AUTO is not set/d' arch/arm64/configs/gki_defconfig
           sed -i '/^CONFIG_MODULE_SCMVERSION=/d' arch/arm64/configs/gki_defconfig
-          sed -i '/^CONFIG_UAPI_HEADER_TEST=y/a CONFIG_LOCALVERSION="-android14-11-g14047afecd8b-ab16012876"\n# CONFIG_LOCALVERSION_AUTO is not set' arch/arm64/configs/gki_defconfig
+          sed -i '/^CONFIG_UAPI_HEADER_TEST=y/a # CONFIG_LOCALVERSION_AUTO is not set' arch/arm64/configs/gki_defconfig
           grep -n 'LOCALVERSION' arch/arm64/configs/gki_defconfig
-          sed -i "s/printf '%s' -dirty/printf '%s' ''/" scripts/setlocalversion
-          sed -i 's/res="${res}${scm:++}"/res="${res}"/' scripts/setlocalversion
-          grep -n 'dirty' scripts/setlocalversion || echo 'no dirty suffix logic remains'
+          cat > scripts/setlocalversion <<'EOF'
+          #!/bin/sh
+          printf '%s' "-android14-11-g14047afecd8b-ab16012876"
+          EOF
+          chmod +x scripts/setlocalversion
+          cat scripts/setlocalversion
+          scripts/setlocalversion; echo
 
       - name: Build kernel_aarch64
         run: |

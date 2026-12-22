@@ -51,20 +51,22 @@ jobs:
         run: |
           set -o pipefail
           cd kernel
-          ls build.config* 2>/dev/null || true
-          BUILD_CONFIG=common/build.config.gki.aarch64 build/build.sh 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+          tools/bazel build //common:kernel_aarch64 2>&1 | tee ~/build.log
+          tail -n 80 ~/build.log
 
       - name: Collect artifacts
         if: always()
         run: |
-          mkdir -p out-artifacts
-          find kernel/out -name 'Image*' -o -name 'vmlinux.symvers' -o -name 'System.map' -o -name '*.ko' | head -50 || true
-          cp -v kernel/out/*/dist/Image out-artifacts/ 2>/dev/null || cp -v kernel/out/*/dist/Image.* out-artifacts/ 2>/dev/null || true
-          cp -v kernel/out/*/dist/vmlinux.symvers out-artifacts/ 2>/dev/null || true
-          cp -v kernel/out/*/dist/System.map out-artifacts/ 2>/dev/null || true
-          strings out-artifacts/Image 2>/dev/null | grep -m1 'Linux version' || true
-          tail -100 build.log > out-artifacts/build-tail.log 2>/dev/null || true
-          ls -lh out-artifacts/
+          cd kernel
+          mkdir -p "$GITHUB_WORKSPACE/out-artifacts"
+          find bazel-bin/common/kernel_aarch64 -maxdepth 2 -type f | head -60
+          cp bazel-bin/common/kernel_aarch64/Image "$GITHUB_WORKSPACE/out-artifacts/" 2>/dev/null || find bazel-bin -name Image -exec cp {} "$GITHUB_WORKSPACE/out-artifacts/" \;
+          cp bazel-bin/common/kernel_aarch64/vmlinux.symvers "$GITHUB_WORKSPACE/out-artifacts/" 2>/dev/null || find bazel-bin -name vmlinux.symvers -exec cp {} "$GITHUB_WORKSPACE/out-artifacts/" \;
+          cp bazel-bin/common/kernel_aarch64/System.map "$GITHUB_WORKSPACE/out-artifacts/" 2>/dev/null || true
+          find bazel-bin/common/kernel_aarch64 -name "*.config" -exec cp {} "$GITHUB_WORKSPACE/out-artifacts/kernel.config" \; 2>/dev/null || true
+          cp ~/build.log "$GITHUB_WORKSPACE/out-artifacts/build.log" 2>/dev/null || true
+          ls -lh "$GITHUB_WORKSPACE/out-artifacts"
+          strings "$GITHUB_WORKSPACE/out-artifacts/Image" | grep -m1 "Linux version" || true
 
       - uses: actions/upload-artifact@v4
         if: always()
